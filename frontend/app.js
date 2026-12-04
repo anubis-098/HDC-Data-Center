@@ -18,16 +18,16 @@ function render() {
     <aside class="sidebar">
       <div class="brand">
         <button type="button" class="brand-home" data-nav="overview"><img class="cj-logo" src="/branding/cj-logistics.svg" alt="CJ Logistics"><span>Data Center</span></button>
-        <button type="button" class="mobile-menu" aria-label="????????" aria-expanded="false" aria-controls="sidebar-content">${icon('menu')}</button>
+        <button type="button" class="mobile-menu" aria-label="เมนูหลัก" aria-expanded="false" aria-controls="sidebar-content">${icon('menu')}</button>
       </div>
       <div class="sidebar-content" id="sidebar-content">
         <div class="nav-label">WORKSPACE</div>
-        <nav class="nav" aria-label="????????">${[['overview','grid'],['stores','store'],['import','upload'],['connections','link']].map(navButton).join('')}</nav>
+        <nav class="nav" aria-label="เมนูหลัก">${[['overview','grid'],['stores','store'],['import','upload'],['connections','link']].map(navButton).join('')}</nav>
         <div class="nav-label">ADMINISTRATION</div>
-        <nav class="nav" aria-label="???????????????">${[['accounts','shield'],['history','clock'],['settings','settings']].map(navButton).join('')}</nav>
+        <nav class="nav" aria-label="เมนูผู้ดูแลระบบ">${[['accounts','shield'],['history','clock'],['settings','settings']].map(navButton).join('')}</nav>
         <div class="side-bottom">
-          <div class="profile"><strong>${esc(state.username)}</strong><small>???????????</small></div>
-          <button type="button" id="logout">${icon('logout')}??????????</button>
+          <div class="profile"><strong>${esc(state.username)}</strong><small>ผู้ดูแลระบบ</small></div>
+          <button type="button" id="logout">${icon('logout')}ออกจากระบบ</button>
         </div>
       </div>
     </aside>
@@ -36,7 +36,7 @@ function render() {
       <div class="content">
         <div class="heading">
           <h1 tabindex="-1">${names[page]}</h1>
-          ${page==='overview'||page==='stores' ? `<div class="actions"><button class="btn" data-nav="connections">${icon('link')}???????????? API</button><button class="btn primary" data-nav="import">${icon('upload')}????????????</button></div>` : ''}
+          ${page==='overview'||page==='stores' ? `<div class="actions"><button class="btn" data-nav="connections">${icon('link')}${names.connections}</button><button class="btn primary" data-nav="import">${icon('upload')}${names.import}</button></div>` : ''}
         </div>
         ${page==='overview'?overview():page==='stores'?storePage():page==='import'?importPage():page==='connections'?connections():page==='history'?history():page==='accounts'?accountsPage():settings()}
       </div>
