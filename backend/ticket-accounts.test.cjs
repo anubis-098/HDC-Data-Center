@@ -57,6 +57,18 @@ test('Ticket accounts migrate without replacing IDs or credentials and only Data
     assert.equal((await request('/api/ticket-accounts', 'POST', { ...newAccount, email: '' }, admin)).status, 422);
     assert.equal((await request('/api/ticket-accounts', 'POST', newAccount, admin)).status, 201);
     assert.equal((await request(machine + '/login', 'POST', newAccount, service)).status, 401);
+    const fromTicket = { ...newAccount, username: 'ticket.created', isActive: true, actorId: id };
+    assert.equal((await request(machine, 'POST', fromTicket)).status, 401);
+    assert.equal((await request(machine, 'POST', { ...fromTicket, actorId: null }, service)).status, 403);
+    const created = await request(machine, 'POST', fromTicket, service);
+    assert.equal(created.status, 201);
+    const createdAccount = await created.json();
+    assert.equal(createdAccount.passwordHash, undefined);
+    assert.equal((await request(machine, 'POST', { ...fromTicket, actorId: createdAccount.id }, service)).status, 403);
+    assert.equal((await request(machine, 'POST', fromTicket, service)).status, 409);
+    const createdLogin = await request(machine + '/login', 'POST', fromTicket, service);
+    assert.equal(createdLogin.status, 200);
+    assert.equal((await createdLogin.json()).id, createdAccount.id);
     assert.equal((await request('/api/ticket-accounts/' + id + '/password', 'POST', { password: 'updated-password' }, admin)).status, 200);
     assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password }, service)).status, 401);
   } finally {

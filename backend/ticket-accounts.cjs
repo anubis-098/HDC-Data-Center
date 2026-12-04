@@ -98,6 +98,17 @@ function createTicketAccounts({ db, secretDirectory, passwordHash, matches, audi
     return passwordHash(value);
   };
 
+  function createAccount(body, actor) {
+    const account = fields(body);
+    const hash = hashPassword(body.password);
+    return transaction(() => {
+      const id = randomUUID();
+      insert(id, account, hash);
+      audit(actor, 'ticket-account.create', id);
+      return publicAccount(get(id));
+    });
+  }
+
   async function admin(req, res, endpoint, user) {
     if (!/^\/api\/ticket-accounts(?:\/|$)/.test(endpoint)) return false;
     const match = endpoint.match(/^\/api\/ticket-accounts(?:\/([a-f0-9-]{36})(\/password)?)?$/);
@@ -106,15 +117,7 @@ function createTicketAccounts({ db, secretDirectory, passwordHash, matches, audi
     if (!id && req.method === 'GET') { json(res, listing()); return true; }
     if (!id && req.method === 'POST') {
       const body = await readBody(req, 4000);
-      const account = fields(body);
-      const hash = hashPassword(body.password);
-      const created = transaction(() => {
-        const id = randomUUID();
-        insert(id, account, hash);
-        audit(user, 'ticket-account.create', id);
-        return publicAccount(get(id));
-      });
-      json(res, created, 201);
+      json(res, createAccount(body, user), 201);
       return true;
     }
     if (id && ((!password && req.method === 'PUT') || (password && req.method === 'POST'))) {
@@ -163,6 +166,12 @@ function createTicketAccounts({ db, secretDirectory, passwordHash, matches, audi
     if (!/^[a-f0-9]{64}$/.test(key || '') || !/^Bearer [a-f0-9]{64}$/.test(header) ||
         !timingSafeEqual(Buffer.from(key), Buffer.from(header.slice(7)))) fail(401, 'Invalid Ticket service credential');
     if (req.method === 'GET' && endpoint === '/api/identity/ticket-accounts') return json(res, listing());
+    if (req.method === 'POST' && endpoint === '/api/identity/ticket-accounts') {
+      const body = await readBody(req, 4000);
+      const actor = typeof body.actorId === 'string' && uuid.test(body.actorId) ? get(body.actorId) : null;
+      if (!actor?.active || actor.role !== 'ADMIN') fail(403, 'Administrator เท่านั้น');
+      return json(res, createAccount(body, 'ticket:' + actor.id), 201);
+    }
     const id = endpoint.match(/^\/api\/identity\/ticket-accounts\/([a-f0-9-]{36})$/)?.[1];
     if (id && req.method === 'GET') {
       const account = get(id);
