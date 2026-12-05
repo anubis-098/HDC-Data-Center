@@ -64,7 +64,17 @@ test('Ticket accounts migrate without replacing IDs or credentials and only Data
     assert.equal(created.status, 201);
     const createdAccount = await created.json();
     assert.equal(createdAccount.passwordHash, undefined);
+    const departmentChange = { actorId: id, departmentId: '22222222-2222-4222-8222-222222222222' };
+    const departmentEndpoint = machine + '/' + createdAccount.id + '/department';
+    assert.equal((await request(departmentEndpoint, 'POST', { ...departmentChange, actorId: createdAccount.id }, service)).status, 403);
+    const assigned = await request(departmentEndpoint, 'POST', departmentChange, service);
+    assert.equal(assigned.status, 200);
+    assert.deepEqual(await assigned.json(), { ...createdAccount, departmentId: departmentChange.departmentId, revision: createdAccount.revision + 1 });
     assert.equal((await request(machine, 'POST', { ...fromTicket, actorId: createdAccount.id }, service)).status, 403);
+    assert.equal((await request(machine, 'POST', {
+      ...fromTicket, username: 'department.user', email: 'department@example.test',
+      role: 'DEPARTMENT', departmentId: '11111111-1111-4111-8111-111111111111', actorId: createdAccount.id,
+    }, service)).status, 201);
     assert.equal((await request(machine, 'POST', fromTicket, service)).status, 409);
     const createdLogin = await request(machine + '/login', 'POST', fromTicket, service);
     assert.equal(createdLogin.status, 200);

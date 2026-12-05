@@ -169,8 +169,25 @@ function createTicketAccounts({ db, secretDirectory, passwordHash, matches, audi
     if (req.method === 'POST' && endpoint === '/api/identity/ticket-accounts') {
       const body = await readBody(req, 4000);
       const actor = typeof body.actorId === 'string' && uuid.test(body.actorId) ? get(body.actorId) : null;
-      if (!actor?.active || actor.role !== 'ADMIN') fail(403, 'Administrator เท่านั้น');
+      if (!actor?.active || (actor.role !== 'ADMIN' && !(actor.role === 'SUPPORT' && body.role === 'DEPARTMENT')))
+        fail(403, 'ไม่มีสิทธิ์สร้างบัญชีประเภทนี้');
       return json(res, createAccount(body, 'ticket:' + actor.id), 201);
+    }
+    const departmentTarget = endpoint.match(/^\/api\/identity\/ticket-accounts\/([a-f0-9-]{36})\/department$/)?.[1];
+    if (departmentTarget && req.method === 'POST') {
+      const body = await readBody(req, 4000);
+      const saved = transaction(() => {
+        const actor = typeof body.actorId === 'string' && uuid.test(body.actorId) ? get(body.actorId) : null;
+        if (!actor?.active || actor.role !== 'ADMIN') fail(403, 'ไม่มีสิทธิ์กำหนดแผนก');
+        if (typeof body.departmentId !== 'string' || !uuid.test(body.departmentId)) fail(422, 'กรุณาระบุ UUID ของแผนก');
+        const target = get(departmentTarget);
+        if (!target) fail(422, 'ไม่พบบัญชี');
+        if (target.department_id === body.departmentId) return publicAccount(target);
+        db.prepare('UPDATE ticket_accounts SET department_id=?,revision=revision+1 WHERE id=?').run(body.departmentId, target.id);
+        audit('ticket:' + actor.id, 'ticket-account.department', target.id);
+        return publicAccount(get(target.id));
+      });
+      return json(res, saved);
     }
     const id = endpoint.match(/^\/api\/identity\/ticket-accounts\/([a-f0-9-]{36})$/)?.[1];
     if (id && req.method === 'GET') {
