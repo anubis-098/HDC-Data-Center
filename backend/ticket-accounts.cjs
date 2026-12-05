@@ -94,7 +94,7 @@ function createTicketAccounts({ db, secretDirectory, passwordHash, matches, audi
   }
 
   const hashPassword = value => {
-    if (typeof value !== 'string' || value.length < 12 || value.length > 200) fail(422, 'รหัสผ่านต้องยาว 12–200 ตัว');
+    if (typeof value !== 'string' || value.length < 5 || value.length > 200) fail(422, 'รหัสผ่านต้องยาว 5–200 ตัว');
     return passwordHash(value);
   };
 

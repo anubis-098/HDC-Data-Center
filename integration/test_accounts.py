@@ -73,7 +73,7 @@ class AccountTests(unittest.TestCase):
         audit = conn.execute('SELECT * FROM hdc_account_audit').fetchall()
         self.assertEqual(audit[0]['action'], 'account.password')
         self.assertNotIn('replacement-password', str(audit))
-        for data in [{'password': 'short'}, {'password': None}]:
+        for data in [{'password': 'tiny'}, {'password': None}]:
             with self.assertRaises(AccountError), conn.db:
                 update_account(conn, conn.original, data, 'dc-admin', True)
         with self.assertRaises(AccountError), conn.db:

@@ -35,8 +35,8 @@ def username_value(value):
 
 
 def password_value(value):
-    if not isinstance(value, str) or not 12 <= len(value) <= 200:
-        raise AccountError(422, 'รหัสผ่านต้องยาว 12–200 ตัว')
+    if not isinstance(value, str) or not 5 <= len(value) <= 200:
+        raise AccountError(422, 'รหัสผ่านต้องยาว 5–200 ตัว')
     salt = secrets.token_hex(16)
     digest = hashlib.scrypt(value.encode(), salt=salt.encode(), n=16384, r=8, p=1).hex()
     return salt + ':' + digest

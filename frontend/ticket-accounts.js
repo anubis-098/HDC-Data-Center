@@ -74,8 +74,8 @@ function ticketAccountDialog(account, resetting = false) {
       <label for="ticket-active">สถานะใช้งาน</label>
       <select id="ticket-active" name="isActive"><option value="true">เปิดใช้งาน</option>
         <option value="false" ${account?.isActive === false ? 'selected' : ''}>ปิดใช้งาน</option></select>`}
-    ${!account || resetting ? `<label for="ticket-password">รหัสผ่าน (12–200 ตัว)</label>
-      <input id="ticket-password" name="password" type="password" required minlength="12" maxlength="200" autocomplete="new-password">` : ''}
+    ${!account || resetting ? `<label for="ticket-password">รหัสผ่าน (5–200 ตัว)</label>
+      <input id="ticket-password" name="password" type="password" required minlength="5" maxlength="200" autocomplete="new-password">` : ''}
     <p class="login-error" role="alert"></p>
     <div class="actions"><button class="btn" type="button" id="cancel-ticket-account">ยกเลิก</button>
     <button class="btn primary" type="submit">บันทึก</button></div>

@@ -8,7 +8,7 @@ function createIdentityService({db,secretDirectory,passwordHash,matches,audit,re
  const tx=fn=>{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}};
  const publicAccount=a=>({id:a.id,username:a.username,active:!!a.active,projects:JSON.parse(a.projects)});
  const username=v=>{if(typeof v!=='string'||!v.trim()||v.trim().length>60||/[\x00-\x1f\x7f]/.test(v))fail(422,'ชื่อบัญชีต้องยาว 1–60 ตัว');return v.trim().toLowerCase()};
- const password=v=>{if(typeof v!=='string'||v.length<12||v.length>200)fail(422,'รหัสผ่านต้องยาว 12–200 ตัว');return passwordHash(v)};
+ const password=v=>{if(typeof v!=='string'||v.length<5||v.length>200)fail(422,'รหัสผ่านต้องยาว 5–200 ตัว');return passwordHash(v)};
  function grants(v){if(!Array.isArray(v)||!v.length||new Set(v).size!==v.length||v.some(p=>!projects.includes(p)))fail(422,'กรุณาเลือกโปรเจคที่เข้าใช้งานได้');return [...v].sort()}
  function caller(req){const header=req.headers.authorization||'';if(!/^Bearer [a-f0-9]{64}$/.test(header))fail(401,'Invalid identity credential');const provided=Buffer.from(header.slice(7));for(const project of projects){let key;try{key=fs.readFileSync(path.join(secretDirectory,project+'.key'),'utf8').trim()}catch{continue}if(/^[a-f0-9]{64}$/.test(key)&&crypto.timingSafeEqual(Buffer.from(key),provided))return project}fail(401,'Invalid identity credential')}
  const attempts=new Map();

@@ -57,9 +57,10 @@ test('Ticket accounts migrate without replacing IDs or credentials and only Data
     assert.equal((await request('/api/ticket-accounts', 'POST', { ...newAccount, email: '' }, admin)).status, 422);
     assert.equal((await request('/api/ticket-accounts', 'POST', newAccount, admin)).status, 201);
     assert.equal((await request(machine + '/login', 'POST', newAccount, service)).status, 401);
-    const fromTicket = { ...newAccount, username: 'ticket.created', isActive: true, actorId: id };
+    const fromTicket = { ...newAccount, username: 'ticket.created', isActive: true, actorId: id, password: 'qa-05' };
     assert.equal((await request(machine, 'POST', fromTicket)).status, 401);
     assert.equal((await request(machine, 'POST', { ...fromTicket, actorId: null }, service)).status, 403);
+    assert.equal((await request(machine, 'POST', { ...fromTicket, password: 'qa04' }, service)).status, 422);
     const created = await request(machine, 'POST', fromTicket, service);
     assert.equal(created.status, 201);
     const createdAccount = await created.json();
@@ -79,8 +80,10 @@ test('Ticket accounts migrate without replacing IDs or credentials and only Data
     const createdLogin = await request(machine + '/login', 'POST', fromTicket, service);
     assert.equal(createdLogin.status, 200);
     assert.equal((await createdLogin.json()).id, createdAccount.id);
-    assert.equal((await request('/api/ticket-accounts/' + id + '/password', 'POST', { password: 'updated-password' }, admin)).status, 200);
+    assert.equal((await request('/api/ticket-accounts/' + id + '/password', 'POST', { password: 'qa04' }, admin)).status, 422);
+    assert.equal((await request('/api/ticket-accounts/' + id + '/password', 'POST', { password: 'qa-06' }, admin)).status, 200);
     assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password }, service)).status, 401);
+    assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password: 'qa-06' }, service)).status, 200);
   } finally {
     await new Promise(resolve => app.server.close(resolve));
     app.db.close();
