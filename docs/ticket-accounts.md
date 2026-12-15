@@ -18,3 +18,30 @@ docker compose -f D:/Code/HDC-Ticket/compose.yaml run --rm --no-deps -T api node
 5. เริ่ม Ticket API และเว็บด้วยอิมเมจใหม่ ทดสอบเข้าใช้ด้วยบัญชีเดิม เปิดหน้า Account และตรวจว่าชื่อกับ Role ตรงกับ Data Center ผู้ใช้ที่เข้าสู่ระบบก่อนสลับจะต้องเข้าใหม่
 
 ข้อมูลใน pipeline มีแฮชรหัสผ่าน ควรส่งตรงระหว่างสองคำสั่งและจำกัดสิทธิ์เข้าถึงข้อมูลสำรอง รหัสผ่านเดิมยังใช้ได้ บัญชีที่เปลี่ยนแปลงหลังย้ายให้จัดการผ่านหน้า Account ของ Data Center
+
+## เปิดหน้า Data Center บนเครื่อง Docker สำหรับการใช้งานเฉพาะเครื่อง
+
+หากเครื่องยังไม่มีใบรับรอง HTTPS สำหรับ Data Center สามารถเปิดหน้าเว็บบน loopback ได้:
+
+```powershell
+docker compose -f compose.yaml -f deployment/compose.local.yaml up -d --no-deps --wait data-center
+```
+
+เปิด http://localhost:8082 บนเครื่องที่รัน Docker จากนั้นไปที่ **บัญชีผู้ใช้ → บัญชี HDC-Ticket** พอร์ตนี้รับเฉพาะการเข้าถึงจากเครื่องเดียวกัน สำหรับการเข้าถึงจากเครือข่ายบริษัทให้ใช้ [HTTPS deployment](../deployment/README.md) แทนและใช้ Compose หลักโดยไม่ใส่ไฟล์ local
+
+## รายชื่อพนักงาน
+
+เมนู **WORKSPACE → รายชื่อพนักงาน** ใช้ค้นหา กรอง เรียงข้อมูล และนำเข้าไฟล์ .xlsx โดยแสดงจำนวนที่จะเปลี่ยนก่อนยืนยัน ตอนสร้างบัญชี เมื่อกรอกรหัสพนักงาน ระบบจะเติมชื่อ อีเมล และ Username (รหัสพนักงานตัวพิมพ์เล็ก) ในช่องที่ยังว่าง
+
+Ticket ใช้รหัสพนักงานค้นหาชื่อภาษาอังกฤษจากตาราง `employees` ถ้าไม่พบจะค้นจากบัญชี HDC-Ticket ไฟล์ Excel ต้องมีชีตที่มีหัวคอลัมน์ `Emp. ID` และ `Display Name` คอลัมน์อื่นที่เก็บเมื่อมีในไฟล์คือ ชื่อ-นามสกุล, Status, Site, Dep., Position, Job level, Start Date, FI Cost Center, Email และ CJ ID ส่วน Ticket อ่านได้เฉพาะชื่อภาษาอังกฤษ การนำเข้าซ้ำจะเพิ่มคนใหม่และแก้ข้อมูลที่เปลี่ยนตามไฟล์ รวมถึงช่องที่ว่าง แต่ไม่ลบคนที่ไม่มีในไฟล์
+
+นำเข้าผ่านคำสั่งแทนหน้าเว็บได้ดังนี้
+
+```powershell
+docker compose cp "Example/HDC_Employee_Database_Dec-2026.xlsx" data-center:/tmp/employees.xlsx
+docker compose exec data-center node backend/import-employees.cjs /tmp/employees.xlsx
+docker compose exec data-center node backend/import-employees.cjs /tmp/employees.xlsx --apply
+docker compose exec -u root data-center rm /tmp/employees.xlsx
+```
+
+คำสั่งที่สองแสดงจำนวนโดยยังไม่บันทึก ไฟล์มีข้อมูลส่วนบุคคลและไม่ควร commit เข้า Git

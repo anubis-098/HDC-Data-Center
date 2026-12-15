@@ -23,11 +23,11 @@ test('Delete all requires Administrator, confirmation and current version; publi
   const state=(await request('/api/state')).data;
   assert.equal((await request('/api/stores/delete-all','POST',{confirmation:'wrong',version:state.version})).response.status,422);
   assert.equal((await request('/api/stores/delete-all','POST',{confirmation:'DELETE ALL STORES',version:0})).response.status,409);
-  assert.equal((await request('/api/state')).data.stores.length,1);
+  assert.equal((await request('/api/state')).data.counts.stores,1);
   const deleted=await request('/api/stores/delete-all','POST',{confirmation:'DELETE ALL STORES',version:state.version});
   assert.equal(deleted.response.status,200);assert.equal(deleted.data.deleted,1);
   const after=(await request('/api/state')).data;
-  assert.equal(after.stores.length,0);assert.ok(after.activities.some(item=>item.title==='ลบ Store ทั้งหมด'));
+  assert.equal(after.counts.stores,0);assert.ok((await request('/api/activities')).data.some(item=>item.title==='ลบ Store ทั้งหมด'));
   const snapshot=await (await fetch(base+'/api/v1/stores',{headers:{Authorization:'Bearer '+key}})).json();
   assert.deepEqual(snapshot.stores,[]);assert.equal(snapshot.allow_empty,true);
   assert.equal((await fetch(base+'/api/v1/sync-status',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({version:snapshot.version,store_count:0})})).status,200);

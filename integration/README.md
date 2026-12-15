@@ -79,3 +79,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\Start-Integra
 
 
 HTTPS is now configured in the base Compose files. Complete the certificate and `.env` prerequisites in [HTTPS deployment](../deployment/README.md) before running the integration script. Internal Docker API URLs remain HTTP.
+
+## HDC Attendance accounts
+
+Open **บัญชีผู้ใช้ → บัญชี HDC Attendance** to create accounts, assign roles, enable or disable accounts, and set passwords. The accounts live in the HDC Attendance database and the Data Center forwards Administrator requests over the private `hdc-master-data` Docker network. CDC operates its own account database.
+
+The Attendance Compose setup uses `compose.data-center.yaml`. Both services read the same project-specific key at `.secrets/hdc-attendance.key` on the host. Keep the key private. The default Attendance hostname on the shared network is `hdc-attendance-web` and its internal port is 3000.

@@ -45,8 +45,14 @@ test('Grouped import preview, publication, API, manual edits and single-sheet me
   assert.equal(preview.data.total,166);
   assert.equal(preview.data.sample[0].memberships.length,2);
   assert.equal((await request('/api/import/confirm','POST',{id:preview.data.id,version:preview.data.version})).response.status,200);
-  let state=(await request('/api/state')).data;
-  assert.equal(state.stores.find(store=>store.code==='1').active,false);
+  const state=(await request('/api/state')).data;
+  assert.equal((await request('/api/stores?status=inactive')).data.items.find(store=>store.code==='1').active,false);
+  const hle=(await request('/api/stores?group=HLE&category=Direct')).data;
+  assert.ok(hle.total>0&&hle.items.every(store=>store.memberships.some(item=>item.group==='HLE'&&item.category==='Direct')));
+  assert.equal((await request('/api/stores?q=memberships')).data.total,0);
+  assert.equal((await request('/api/stores?q=category')).data.total,0);
+  assert.ok((await request('/api/stores?q=HLE%20Direct')).data.total>=hle.total);
+  assert.equal((await request('/api/stores?page=2')).data.items.length,50);
   assert.equal(Object.keys(state.groups).length,2);
   const key=(await request('/api/clients/container-loading/key','POST',{})).data.key;
   const snapshot=await (await fetch(base+'/api/v1/stores',{headers:{Authorization:'Bearer '+key}})).json();
@@ -55,8 +61,9 @@ test('Grouped import preview, publication, API, manual edits and single-sheet me
   assert.equal((await request('/api/stores/1','PUT',{code:'1',name:'Manual',active:true,memberships:[{group:'1PX',category:'Transfer MKB'},{group:'HLE',category:'Direct'}]})).response.status,200);
   const single=(await request('/api/import/preview','POST',{filename:'Store.xlsx',content,sheet:'Master HLE'})).data;
   assert.equal((await request('/api/import/confirm','POST',{id:single.id,version:single.version})).response.status,200);
-  state=(await request('/api/state')).data;
-  assert.ok(state.stores.find(store=>store.code==='1').memberships.some(item=>item.group==='1PX'&&item.category==='Transfer MKB'));
+  const all=[];for(let page=1;page<=4;page++)all.push(...(await request('/api/stores?page='+page)).data.items);
+  assert.equal(new Set(all.map(store=>store.code)).size,166);
+  assert.ok(all.find(store=>store.code==='1').memberships.some(item=>item.group==='1PX'&&item.category==='Transfer MKB'));
  }finally{
   await new Promise(resolve=>app.server.close(resolve));app.db.close();
   assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir())+path.sep));

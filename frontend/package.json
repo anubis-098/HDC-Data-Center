@@ -1,1 +1,1 @@
-{"name":"hdc-data-center-ui","version":"1.0.0","private":true,"scripts":{"dev":"node ../backend/server.cjs","start":"node ../backend/server.cjs","check":"node --check app.js"}}
+{"name":"hdc-data-center-ui","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node ../backend/server.cjs","start":"node ../backend/server.cjs"}}
