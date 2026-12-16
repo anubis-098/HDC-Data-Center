@@ -5,13 +5,14 @@ const { readWorkbook } = require('./xlsx.cjs');
 
 function main() {
   const filename = process.argv[2];
-  if (!filename?.toLowerCase().endsWith('.xlsx')) throw Error('Usage: node backend/import-employees.cjs Employees.xlsx [--apply]');
+  if (!filename?.toLowerCase().endsWith('.xlsx')) throw Error('Usage: node backend/import-employees.cjs Employees.xlsx [--sheet=NAME] [--apply]');
   const data = fs.readFileSync(filename);
   if (data.length > 5000000) throw Error('Maximum 5 MB');
-  const records = employeeRecords(readWorkbook(data));
+  const sheetName = process.argv.find(argument => argument.startsWith('--sheet='))?.slice('--sheet='.length);
+  const { records, ...source } = employeeRecords(readWorkbook(data), sheetName);
   const app = createApp();
   try {
-    console.log(JSON.stringify(app.importEmployees(records, process.argv.includes('--apply'))));
+    console.log(JSON.stringify({ ...app.importEmployees(records, process.argv.includes('--apply')), ...source }));
   } finally {
     app.db.close();
   }

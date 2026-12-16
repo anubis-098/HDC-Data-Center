@@ -3,6 +3,8 @@ const { readWorkbook } = require('./xlsx.cjs');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const thai = /\p{Script=Thai}/u;
+// Written in the Email and CJ ID columns for people who have none.
+const placeholder = /^(?:n|n\/a|-|not used?)$/i;
 const normalize = value => value.toLowerCase().replace(/[\s._-]/g, '');
 
 // Excel header (normalized) and database column for each field.
@@ -31,36 +33,54 @@ function dateText(value) {
   return value.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? value;
 }
 
-function employeeRecords(workbook) {
-  for (const sheet of workbook.sheets) {
-    const [header, ...rows] = workbook.rows(sheet.name);
+function employeeSheets(workbook) {
+  const found = [];
+  let unreadable;
+  for (const { name } of workbook.sheets) {
+    let rows;
+    // Other sheets may hold cells this reader rejects; they must not block the employee sheets.
+    try { rows = workbook.rows(name); } catch (error) { unreadable ??= error; continue; }
+    const [header = {}, ...data] = rows;
     const columns = Object.entries(fields)
-      .map(([field, [title]]) => [field, Object.keys(header || {}).find(key => normalize(header[key].value) === title)])
+      .map(([field, [title]]) => [field, Object.keys(header).find(key => normalize(header[key].value) === title)])
       .filter(([, column]) => column);
     const present = new Map(columns);
-    if (!present.has('employeeId') || !present.has('nameEn')) continue;
-    const records = new Map();
-    rows.forEach((row, index) => {
-      const cells = columns.map(([field, column]) => [field, row[column]]);
-      if (cells.every(([, cell]) => !cell?.value && !cell?.formula)) return;
-      const line = `แถวข้อมูลที่ ${index + 1}`;
-      const record = {};
-      for (const [field, cell] of cells) {
-        if (cell?.formula) throw Error(`${line}: ไม่รองรับสูตร`);
-        record[field] = (cell?.value || '').trim().replace(/\s+/g, ' ');
-        if (record[field].length > 200) throw Error(`${line}: ข้อความยาวเกิน 200 ตัวอักษร`);
-      }
-      record.employeeId = record.employeeId.toUpperCase();
-      if (record.startDate) record.startDate = dateText(record.startDate);
-      if (!/^[A-Z0-9]{8}$/.test(record.employeeId)) throw Error(`${line}: Emp. ID ต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 8 ตัว`);
-      if (!record.nameEn || record.nameEn.length > 120 || thai.test(record.nameEn)) throw Error(`${line}: Display Name ต้องเป็นชื่อภาษาอังกฤษ`);
-      if (records.has(record.employeeId)) throw Error(`${line}: Emp. ID ซ้ำในไฟล์`);
-      records.set(record.employeeId, record);
-    });
-    if (!records.size) throw Error('ไม่พบข้อมูลพนักงานในไฟล์');
-    return [...records.values()];
+    if (present.has('employeeId') && present.has('nameEn')) found.push({ name, columns, rows: data });
   }
-  throw Error('ไม่พบชีตที่มีหัวคอลัมน์ Emp. ID และ Display Name');
+  if (!found.length) throw unreadable ?? Error('ไม่พบชีตที่มีหัวคอลัมน์ Emp. ID และ Display Name');
+  return found;
+}
+
+// Reads the named sheet, or the first employee sheet. Rows without a valid Emp. ID are skipped and reported.
+function employeeRecords(workbook, sheetName) {
+  const sheets = employeeSheets(workbook);
+  const sheet = sheetName ? sheets.find(({ name }) => name === sheetName) : sheets[0];
+  if (!sheet) throw Error('ไม่พบชีตพนักงานที่เลือกในไฟล์');
+  const records = new Map();
+  const skipped = [];
+  sheet.rows.forEach((row, index) => {
+    const cells = sheet.columns.map(([field, column]) => [field, row[column]]);
+    if (cells.every(([, cell]) => !cell?.value && !cell?.formula)) return;
+    const line = `แถวข้อมูลที่ ${index + 1}`;
+    const record = {};
+    for (const [field, cell] of cells) {
+      if (cell?.formula) throw Error(`${line}: ไม่รองรับสูตร`);
+      record[field] = (cell?.value || '').trim().replace(/\s+/g, ' ');
+      if (record[field].length > 200) throw Error(`${line}: ข้อความยาวเกิน 200 ตัวอักษร`);
+    }
+    record.employeeId = record.employeeId.toUpperCase();
+    if (!/^[A-Z0-9]{8}$/.test(record.employeeId)) {
+      skipped.push({ row: index + 1, employeeId: record.employeeId, name: record.nameEn });
+      return;
+    }
+    if (record.startDate) record.startDate = dateText(record.startDate);
+    for (const field of ['email', 'cjId']) if (placeholder.test(record[field])) record[field] = '';
+    if (!record.nameEn || record.nameEn.length > 120 || thai.test(record.nameEn)) throw Error(`${line}: Display Name ต้องเป็นชื่อภาษาอังกฤษ`);
+    if (records.has(record.employeeId)) throw Error(`${line}: Emp. ID ซ้ำในไฟล์`);
+    records.set(record.employeeId, record);
+  });
+  if (!records.size) throw Error('ไม่พบข้อมูลพนักงานที่มี Emp. ID ถูกต้อง (ตัวอักษรอังกฤษหรือตัวเลข 8 ตัว) ในชีตนี้');
+  return { sheet: sheet.name, sheets: sheets.map(({ name }) => name), skipped, records: [...records.values()] };
 }
 
 function createEmployees({ db, audit, readBody, json }) {
@@ -134,9 +154,11 @@ function createEmployees({ db, audit, readBody, json }) {
       if (typeof body.filename !== 'string' || !/\.xlsx$/i.test(body.filename) || typeof body.content !== 'string') fail(422, 'กรุณาเลือกไฟล์ .xlsx');
       const data = Buffer.from(body.content, 'base64');
       if (data.length > 5000000) fail(413, 'ไฟล์ต้องไม่เกิน 5 MB');
-      let records;
-      try { records = employeeRecords(readWorkbook(data)); } catch (error) { fail(422, error.message); }
-      json(res, importEmployees(records, body.apply === true, user));
+      if (body.sheet !== undefined && typeof body.sheet !== 'string') fail(422, 'ชื่อชีตไม่ถูกต้อง');
+      let parsed;
+      try { parsed = employeeRecords(readWorkbook(data), body.sheet); } catch (error) { fail(422, error.message); }
+      const { records, ...source } = parsed;
+      json(res, { ...importEmployees(records, body.apply === true, user), ...source });
       return true;
     }
     if (req.method !== 'GET') fail(405, 'Method not allowed');

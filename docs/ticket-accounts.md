@@ -35,7 +35,9 @@ docker compose -f compose.yaml -f deployment/compose.local.yaml up -d --no-deps 
 
 Ticket ใช้รหัสพนักงานค้นหาชื่อภาษาอังกฤษจากตาราง `employees` ถ้าไม่พบจะค้นจากบัญชี HDC-Ticket ไฟล์ Excel ต้องมีชีตที่มีหัวคอลัมน์ `Emp. ID` และ `Display Name` คอลัมน์อื่นที่เก็บเมื่อมีในไฟล์คือ ชื่อ-นามสกุล, Status, Site, Dep., Position, Job level, Start Date, FI Cost Center, Email และ CJ ID ส่วน Ticket อ่านได้เฉพาะชื่อภาษาอังกฤษและอีเมล (ถ้าไม่มีอีเมลในตาราง `employees` จะใช้อีเมลของบัญชี HDC-Ticket) การนำเข้าซ้ำจะเพิ่มคนใหม่และแก้ข้อมูลที่เปลี่ยนตามไฟล์ รวมถึงช่องที่ว่าง แต่ไม่ลบคนที่ไม่มีในไฟล์
 
-นำเข้าผ่านคำสั่งแทนหน้าเว็บได้ดังนี้
+ถ้าไฟล์มีชีตพนักงานหลายชีต เช่น `cdc_all_emp` และ `hdc_all_emp` ให้เลือกชีตในหน้าต่างยืนยันและนำเข้าทีละชีต ค่าเริ่มต้นคือชีตแรก หากคนเดียวกันอยู่หลายชีต ข้อมูลจากชีตที่นำเข้าหลังสุดจะถูกใช้ แถวที่ Emp. ID ไม่ครบ 8 ตัวจะถูกข้ามและแสดงให้ตรวจก่อนยืนยัน ส่วนค่า `N`, `N/A`, `-`, `Not Use` และ `Not Used` ในคอลัมน์ Email และ CJ ID ถือว่าไม่มีข้อมูล
+
+นำเข้าผ่านคำสั่งแทนหน้าเว็บได้ดังนี้ เพิ่ม `--sheet=ชื่อชีต` เพื่อเลือกชีต
 
 ```powershell
 docker compose cp "Example/HDC_Employee_Database_Dec-2026.xlsx" data-center:/tmp/employees.xlsx

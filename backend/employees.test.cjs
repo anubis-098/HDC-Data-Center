@@ -7,17 +7,36 @@ const { test } = require('node:test');
 const { employeeRecords } = require('./employees.cjs');
 const { createApp } = require('./server.cjs');
 
-const row = (...values) => Object.fromEntries(values.map((value, index) => ['ABCDE'[index], { value, formula: false }]));
+const row = (...values) => Object.fromEntries(values.map((value, index) => ['ABCDEFG'[index], { value, formula: false }]));
 const workbook = (...rows) => ({ sheets: [{ name: 'other' }, { name: 'staff' }], rows: name => name === 'staff' ? rows : [row('Phone')] });
 const header = row('Emp. ID', 'ชื่อ-นามสกุล', 'Display Name', 'Start Date', 'Salary');
 
 test('employee rows keep only known columns', () => {
-  assert.deepEqual(employeeRecords(workbook(header, row(' th000001 ', 'สมชาย  ใจดี', 'MR.  SOMCHAI JAIDEE', '45292', '1'), {})),
+  assert.deepEqual(employeeRecords(workbook(header, row(' th000001 ', 'สมชาย  ใจดี', 'MR.  SOMCHAI JAIDEE', '45292', '1'), {})).records,
     [{ employeeId: 'TH000001', nameEn: 'MR. SOMCHAI JAIDEE', nameTh: 'สมชาย ใจดี', startDate: '2024-01-01' }]);
-  assert.throws(() => employeeRecords(workbook(header, row('TH1', '', 'A'))), /แถวข้อมูลที่ 1/);
+  assert.throws(() => employeeRecords(workbook(header, row('TH1', '', 'A'))), /Emp\. ID/);
   assert.throws(() => employeeRecords(workbook(header, row('TH000001', '', 'สมชาย'))), /แถวข้อมูลที่ 1/);
   assert.throws(() => employeeRecords(workbook(header, row('TH000001', '', 'A'), row('TH000001', '', 'B'))), /ซ้ำ/);
   assert.throws(() => employeeRecords(workbook(row('Phone'))), /ไม่พบชีต/);
+});
+
+test('employee sheets can be chosen; invalid IDs are reported and placeholder emails are dropped', () => {
+  const titles = row('Emp. ID', 'Display Name', 'Email', 'CJ ID');
+  const content = {
+    cdc: [titles, row('DMIT', 'Shared PC', 'N', 'N'), row('TH000001', 'A', 'N', 'N'), row('TH000002', 'B', 'Not Use', 'Not Used'), row('TH000003', 'C', 'c@example.com', 'c.id')],
+    hdc: [titles, row('TH000009', 'D', '', '')],
+  };
+  const book = {
+    sheets: [{ name: 'broken' }, { name: 'cdc' }, { name: 'hdc' }],
+    rows: name => { if (!content[name]) throw Error('Error or boolean cells are not supported'); return content[name]; },
+  };
+  const first = employeeRecords(book);
+  assert.deepEqual([first.sheet, first.sheets], ['cdc', ['cdc', 'hdc']]);
+  assert.deepEqual(first.skipped, [{ row: 1, employeeId: 'DMIT', name: 'Shared PC' }]);
+  assert.deepEqual(first.records.map(record => [record.employeeId, record.email, record.cjId]),
+    [['TH000001', '', ''], ['TH000002', '', ''], ['TH000003', 'c@example.com', 'c.id']]);
+  assert.deepEqual(employeeRecords(book, 'hdc').records.map(record => record.employeeId), ['TH000009']);
+  assert.throws(() => employeeRecords(book, 'broken'), /ชีต/);
 });
 
 test('an Administrator can search, filter, sort and look up employees; older tables are upgraded', async () => {
