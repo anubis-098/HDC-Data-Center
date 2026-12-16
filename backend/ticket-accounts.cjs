@@ -32,7 +32,7 @@ function fields(input, importing = false) {
   return { fullName, username, email: email || null, employeeId: employeeId || null, role: input.role, isActive: input.isActive, departmentId };
 }
 
-function createTicketAccounts({ db, englishName, secretDirectory, passwordHash, matches, audit, readBody, json }) {
+function createTicketAccounts({ db, employeeContact, secretDirectory, passwordHash, matches, audit, readBody, json }) {
   db.exec(`CREATE TABLE IF NOT EXISTS ticket_accounts (
     id TEXT PRIMARY KEY,
     full_name TEXT NOT NULL,
@@ -169,7 +169,7 @@ function createTicketAccounts({ db, englishName, secretDirectory, passwordHash, 
         !timingSafeEqual(Buffer.from(key), Buffer.from(header.slice(7)))) fail(401, 'Invalid Ticket service credential');
     if (req.method === 'GET' && endpoint === '/api/identity/ticket-accounts') return json(res, listing());
     const employeeId = endpoint.match(/^\/api\/identity\/ticket-accounts\/employees\/([A-Z0-9]{8})$/)?.[1];
-    if (req.method === 'GET' && employeeId) return json(res, { name: englishName(employeeId) });
+    if (req.method === 'GET' && employeeId) return json(res, employeeContact(employeeId));
     if (req.method === 'POST' && endpoint === '/api/identity/ticket-accounts') {
       const body = await readBody(req, 4000);
       const actor = typeof body.actorId === 'string' && uuid.test(body.actorId) ? get(body.actorId) : null;

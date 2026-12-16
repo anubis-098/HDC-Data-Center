@@ -70,7 +70,7 @@ test('an Administrator can search, filter, sort and look up employees; older tab
   }
 });
 
-test('Ticket can look up one employee name with its service credential', async () => {
+test('Ticket can look up one employee name and email with its service credential', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hdc-employee-test-'));
   const key = 'c'.repeat(64);
   fs.writeFileSync(path.join(directory, 'hdc-ticket.key'), key);
@@ -78,7 +78,8 @@ test('Ticket can look up one employee name with its service credential', async (
   await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
   const lookup = (id, authorization = 'Bearer ' + key) =>
     fetch(`http://127.0.0.1:${app.server.address().port}/api/identity/ticket-accounts/employees/${id}`, { headers: { authorization } });
-  const name = async id => (await (await lookup(id)).json()).name;
+  const contact = async id => (await lookup(id)).json();
+  const name = async id => (await contact(id)).name;
   try {
     const records = [{ employeeId: 'TH000001', nameEn: 'SOMCHAI JAIDEE' }];
     assert.deepEqual(app.importEmployees(records, false), { total: 1, added: 1, changed: 0, unchanged: 0, notInFile: 0, applied: false });
@@ -93,7 +94,12 @@ test('Ticket can look up one employee name with its service credential', async (
     account.run('b', 'ชื่อไทย', 'thai.only', 'TH000003');
     assert.equal(await name('TH000002'), 'Account Only');
     assert.equal(await name('TH000003'), null);
-    assert.equal(await name('TH999999'), null);
+    assert.deepEqual(await contact('TH999999'), { name: null, email: null });
+    assert.equal((await contact('TH000001')).email, null);
+    app.db.prepare("UPDATE ticket_accounts SET email='account@example.com' WHERE id='a'").run();
+    assert.equal((await contact('TH000002')).email, 'account@example.com');
+    app.importEmployees([{ employeeId: 'TH000002', nameEn: 'DIRECTORY NAME', email: 'directory@example.com' }], true);
+    assert.deepEqual(await contact('TH000002'), { name: 'DIRECTORY NAME', email: 'directory@example.com' });
   } finally {
     await new Promise(resolve => app.server.close(resolve));
     app.db.close();

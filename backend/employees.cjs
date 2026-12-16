@@ -72,10 +72,11 @@ function createEmployees({ db, audit, readBody, json }) {
   const find = employeeId => db.prepare(`SELECT ${selected} FROM employees WHERE employee_id=?`).get(employeeId);
   const count = () => db.prepare('SELECT count(*) AS n FROM employees').get().n;
 
-  function englishName(employeeId) {
-    const name = find(employeeId)?.nameEn ||
-      db.prepare('SELECT full_name AS name FROM ticket_accounts WHERE employee_id=?').get(employeeId)?.name;
-    return name && !thai.test(name) ? name : null;
+  function contact(employeeId) {
+    const employee = find(employeeId);
+    const account = db.prepare('SELECT full_name AS name, email FROM ticket_accounts WHERE employee_id=?').get(employeeId);
+    const name = employee?.nameEn || account?.name;
+    return { name: name && !thai.test(name) ? name : null, email: employee?.email || account?.email || null };
   }
 
   function importEmployees(records, apply, actor = 'local-import') {
@@ -147,7 +148,7 @@ function createEmployees({ db, audit, readBody, json }) {
     return true;
   }
 
-  return { admin, count, englishName, importEmployees };
+  return { admin, count, contact, importEmployees };
 }
 
 module.exports = { createEmployees, employeeRecords };
