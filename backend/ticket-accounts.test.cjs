@@ -84,6 +84,11 @@ test('Ticket accounts migrate without replacing IDs or credentials and only Data
     assert.equal((await request('/api/ticket-accounts/' + id + '/password', 'POST', { password: 'qa-06' }, admin)).status, 200);
     assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password }, service)).status, 401);
     assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password: 'qa-06' }, service)).status, 200);
+    for (let attempt = 0; attempt < 15; attempt++)
+      assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password }, service)).status, 401);
+    assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password: 'qa-06' }, service)).status, 429);
+    assert.equal((await request('/api/ticket-accounts/' + id + '/password', 'POST', { password: 'qa-07' }, admin)).status, 200);
+    assert.equal((await request(machine + '/login', 'POST', { username: legacy.username, password: 'qa-07' }, service)).status, 200);
   } finally {
     await new Promise(resolve => app.server.close(resolve));
     app.db.close();

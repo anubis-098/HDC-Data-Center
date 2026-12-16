@@ -139,6 +139,8 @@ function createTicketAccounts({ db, englishName, secretDirectory, passwordHash, 
         audit(user, password ? 'ticket-account.password' : 'ticket-account.update', id);
         return publicAccount(get(id));
       });
+      // A new password must work at once, even if the old one used up the login attempts.
+      if (password) attempts.delete(saved.username);
       json(res, saved);
       return true;
     }
